@@ -48,7 +48,16 @@ final class WebViewStore: ObservableObject {
     var onPageFinished: ((UUID) -> Void)?
 
     static let homeURL = URLPolicy.homeURL
-    static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1"
+    /// Safari UA matching the real OS version. On iOS 16 the WebKit engine
+    /// is older; claiming iOS 18 makes sites serve JS/CSS that the older
+    /// engine cannot parse, which leaves buttons (incl. "continue") dead.
+    static var safariUserAgent: String {
+        if #available(iOS 17.0, *) {
+            return "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1"
+        } else {
+            return "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
+        }
+    }
 
     func webView(for account: Account) -> WKWebView {
         if let existingWebView = webViews[account.id] {
