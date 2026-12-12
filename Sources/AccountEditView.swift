@@ -272,7 +272,7 @@ struct AccountEditView: View {
                         .disabled(!draft.isValid)
                 }
             }
-            .onChange(of: photoItem) { _, newItem in
+            .onChange(of: photoItem) { newItem in
                 guard let newItem else { return }
                 Task {
                     if let data = try? await newItem.loadTransferable(type: Data.self),

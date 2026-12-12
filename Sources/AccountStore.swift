@@ -703,13 +703,14 @@ final class AccountStore: ObservableObject {
         }
         // Give SwiftUI a moment to drop the web view before deleting the
         // persistent data store; retry while WebKit still holds it.
-        // Explicit @MainActor: WKWebsiteDataStore.remove(forIdentifier:)
-        // must not run on a background executor.
+        // Explicit @MainActor: data-store removal must not run on a
+        // background executor. No-op on iOS 16 (shared store, see
+        // CookieService.removeDataStore(for:)).
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 500_000_000)
             for attempt in 0..<5 {
                 do {
-                    try await WKWebsiteDataStore.remove(forIdentifier: id)
+                    try await CookieService.removeDataStore(for: id)
                     break
                 } catch {
                     if attempt < 4 {

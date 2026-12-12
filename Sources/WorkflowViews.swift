@@ -341,7 +341,7 @@ struct WorkflowDetailView: View {
         }
         .navigationTitle(run?.title ?? store.t("workflows"))
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: run?.attention?.createdAt) { _, createdAt in
+        .onChange(of: run?.attention?.createdAt) { createdAt in
             // Prefill the manual editor with the raw reply for parse
             // failures; leave it blank for manual output entry.
             if manualAttentionID != createdAt {

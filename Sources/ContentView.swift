@@ -130,7 +130,7 @@ struct ContentView: View {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 accountStore.refreshLoginStates()
             }
-            .onChange(of: accountStore.selectedAccountID) { _, newID in
+            .onChange(of: accountStore.selectedAccountID) { newID in
                 if let newID {
                     activatedAccountIDs.insert(newID)
                     probeIdentity(accountID: newID)
@@ -138,19 +138,19 @@ struct ContentView: View {
                 syncWebViewStore()
                 ensureActivatedWebViews()
             }
-            .onChange(of: accountStore.accounts.map(\.id)) { _, _ in
+            .onChange(of: accountStore.accounts.map(\.id)) { _ in
                 ensureActivatedWebViews()
             }
-            .onChange(of: effectiveDark) { _, _ in
+            .onChange(of: effectiveDark) { _ in
                 syncWebViewStore()
             }
-            .onChange(of: accountStore.autoApproveLevel) { _, _ in
+            .onChange(of: accountStore.autoApproveLevel) { _ in
                 syncWebViewStore()
             }
-            .onChange(of: accountStore.taskBoardEnabled) { _, _ in
+            .onChange(of: accountStore.taskBoardEnabled) { _ in
                 syncWebViewStore()
             }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase) { phase in
                 // Workflow scheduling pauses in the background and
                 // resumes on return; nothing runs while frozen.
                 workflowStore.setForeground(phase == .active)
@@ -158,7 +158,7 @@ struct ContentView: View {
                     probeIdentity(accountID: selectedID)
                 }
             }
-            .onChange(of: accountStore.proxyRevision) { _, _ in
+            .onChange(of: accountStore.proxyRevision) { _ in
                 // Proxy endpoint/password changed: webView(for:) rebuilds
                 // any activated account whose proxy fingerprint differs.
                 ensureActivatedWebViews()
@@ -703,7 +703,7 @@ struct ContentView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
-                .onChange(of: accountStore.selectedAccountID) { _, newID in
+                .onChange(of: accountStore.selectedAccountID) { newID in
                     guard let newID else { return }
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
                         proxy.scrollTo(

@@ -7,14 +7,19 @@ struct MuseLauncherApp: App {
 
     init() {
         // SwiftUI creates the App on the main thread. Both stores are
-        // @MainActor-isolated; constructing them inside assumeIsolated
-        // makes the executor requirement explicit instead of relying on
-        // an implicit nonisolated call into isolated initializers.
-        let stores = MainActor.assumeIsolated {
-            (AccountStore(), WebViewStore())
+        // @MainActor-isolated. `MainActor.assumeIsolated` is iOS 17+, so
+        // on iOS 16 we construct the stores directly (the App init is
+        // guaranteed to run on the main thread).
+        if #available(iOS 17.0, *) {
+            let stores = MainActor.assumeIsolated {
+                (AccountStore(), WebViewStore())
+            }
+            _accountStore = StateObject(wrappedValue: stores.0)
+            _webViewStore = StateObject(wrappedValue: stores.1)
+        } else {
+            _accountStore = StateObject(wrappedValue: AccountStore())
+            _webViewStore = StateObject(wrappedValue: WebViewStore())
         }
-        _accountStore = StateObject(wrappedValue: stores.0)
-        _webViewStore = StateObject(wrappedValue: stores.1)
     }
 
     var body: some Scene {

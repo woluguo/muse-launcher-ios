@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// Liquid Glass (iOS 26+) styling with a material fallback for
-/// iOS 17–25 and for users who turn the effect off in Settings.
+/// iOS 16–25 and for users who turn the effect off in Settings.
 ///
 /// Every glass API in the app goes through this file so the
 /// `#available(iOS 26, *)` checks live in exactly one place. The
-/// deployment target stays iOS 17; building requires the iOS 26 SDK
+/// deployment target is iOS 16; building requires the iOS 26 SDK
 /// (CI runs on the macos-26 runner with Xcode 26).
 enum LiquidGlass {
     /// Whether this OS provides the Liquid Glass APIs at all.

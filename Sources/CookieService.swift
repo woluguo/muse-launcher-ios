@@ -12,9 +12,30 @@ import WebKit
 enum CookieService {
     static let sessionCookieName = "hatch_sess"
 
+    /// Returns the website data store for an account.
+    ///
+    /// iOS 17+ uses a named persistent store keyed by the account UUID so
+    /// cookies / local storage / IndexedDB are fully isolated per account.
+    /// iOS 16 has no named-store API, so it falls back to the shared default
+    /// store: web data persists, but accounts share one cookie jar (the
+    /// documented single-account degradation on that OS version).
     @MainActor
     static func dataStore(for accountID: UUID) -> WKWebsiteDataStore {
-        WKWebsiteDataStore(forIdentifier: accountID)
+        if #available(iOS 17.0, *) {
+            return WKWebsiteDataStore(forIdentifier: accountID)
+        } else {
+            return .defaultDataStore()
+        }
+    }
+
+    /// Removes an account's persistent website data store.
+    /// Only available on iOS 17+; on iOS 16 there is no per-account store
+    /// to remove (accounts share the default store), so this is a no-op.
+    @MainActor
+    static func removeDataStore(for accountID: UUID) async throws {
+        if #available(iOS 17.0, *) {
+            try await WKWebsiteDataStore.remove(forIdentifier: accountID)
+        }
     }
 
     @MainActor

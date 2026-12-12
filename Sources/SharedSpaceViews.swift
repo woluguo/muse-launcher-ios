@@ -500,12 +500,12 @@ struct SharedSpaceDetailView: View {
             selection: $videoItem,
             matching: .videos
         )
-        .onChange(of: photoItems) { _, items in
+        .onChange(of: photoItems) { items in
             guard !items.isEmpty else { return }
             photoItems = []
             importPhotos(items)
         }
-        .onChange(of: videoItem) { _, item in
+        .onChange(of: videoItem) { item in
             guard let item else { return }
             videoItem = nil
             importVideo(item)

@@ -84,8 +84,10 @@ final class WebViewStore: ObservableObject {
         let configuration = WKWebViewConfiguration()
         // iOS 17+ persistent, per-account website data store. Cookies,
         // local storage, IndexedDB and cache are isolated by account UUID.
+        // iOS 16 falls back to the shared default store (single-account
+        // degradation, see CookieService.dataStore(for:)).
         // MainActor only: creating a data store off-main traps in WebKit.
-        let dataStore = WKWebsiteDataStore(forIdentifier: account.id)
+        let dataStore = CookieService.dataStore(for: account.id)
         var proxyUsable = true
         if let settings = account.proxySettings {
             if let proxy = settings.makeConfiguration(

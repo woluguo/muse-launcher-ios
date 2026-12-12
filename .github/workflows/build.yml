@@ -17,8 +17,8 @@ jobs:
   build:
     name: Build MuseLauncher
     # macos-26 + Xcode 26 provides the iOS 26 SDK required by the
-    # Liquid Glass APIs; the deployment target stays iOS 17 and all
-    # glass calls are availability-gated with material fallbacks.
+    # Liquid Glass APIs; the deployment target is iOS 16 and all
+    # glass / iOS 17+ calls are availability-gated with fallbacks.
     runs-on: macos-26
 
     steps:
