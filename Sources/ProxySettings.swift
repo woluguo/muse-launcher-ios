@@ -55,6 +55,7 @@ struct ProxySettings: Equatable {
     /// Builds the Network-framework configuration used by both
     /// WKWebsiteDataStore and URLSession. `allowFailover` stays false:
     /// a configured proxy must fail closed, never silently go direct.
+    @available(iOS 17.0, *)
     func makeConfiguration(password: String) -> ProxyConfiguration? {
         guard isValid, let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
             return nil
@@ -275,9 +276,13 @@ enum ProxyTester {
         configuration.timeoutIntervalForResource = 12
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         if let settings {
-            guard let proxy = settings.makeConfiguration(password: password) else {
+            // ProxyConfiguration is iOS 17+. On iOS 16 a configured proxy
+            // cannot be honoured; fail closed instead of testing via direct
+            // egress (which would leak the real IP and misreport success).
+            guard #available(iOS 17.0, *),
+                  let proxy = settings.makeConfiguration(password: password) else {
                 return Result(succeeded: false, exitIP: nil, milliseconds: nil,
-                              message: "invalid")
+                              message: "unsupported")
             }
             configuration.proxyConfigurations = [proxy]
         }

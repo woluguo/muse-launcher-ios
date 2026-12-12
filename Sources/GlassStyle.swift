@@ -276,7 +276,6 @@ private struct GlassIconButtonModifier: ViewModifier {
         } else {
             content
                 .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
         }
     }
 }

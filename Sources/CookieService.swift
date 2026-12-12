@@ -24,7 +24,7 @@ enum CookieService {
         if #available(iOS 17.0, *) {
             return WKWebsiteDataStore(forIdentifier: accountID)
         } else {
-            return .defaultDataStore()
+            return .default()
         }
     }
 

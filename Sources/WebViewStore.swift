@@ -89,19 +89,28 @@ final class WebViewStore: ObservableObject {
         // MainActor only: creating a data store off-main traps in WebKit.
         let dataStore = CookieService.dataStore(for: account.id)
         var proxyUsable = true
-        if let settings = account.proxySettings {
-            if let proxy = settings.makeConfiguration(
-                password: ProxyCredentialStore.password(for: account.id)
-            ) {
-                dataStore.proxyConfigurations = [proxy]
+        // Per-store proxy configuration (ProxyConfiguration) is iOS 17+.
+        // On iOS 16, an account that requires a proxy cannot be honoured;
+        // fail closed by refusing to navigate rather than leaking the
+        // device's real IP via a direct connection.
+        if #available(iOS 17.0, *) {
+            if let settings = account.proxySettings {
+                if let proxy = settings.makeConfiguration(
+                    password: ProxyCredentialStore.password(for: account.id)
+                ) {
+                    dataStore.proxyConfigurations = [proxy]
+                } else {
+                    // Configured but unusable proxy: fail closed by not
+                    // navigating at all rather than silently going direct.
+                    proxyUsable = false
+                    dataStore.proxyConfigurations = []
+                }
             } else {
-                // Configured but unusable proxy: fail closed by not
-                // navigating at all rather than silently going direct.
-                proxyUsable = false
                 dataStore.proxyConfigurations = []
             }
-        } else {
-            dataStore.proxyConfigurations = []
+        } else if account.proxySettings != nil {
+            // iOS 16: proxy required but the API does not exist -> fail closed.
+            proxyUsable = false
         }
         appliedProxyFingerprints[account.id] = proxyFingerprint(for: account)
         configuration.websiteDataStore = dataStore
