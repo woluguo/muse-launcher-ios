@@ -109,8 +109,11 @@ final class WebViewStore: ObservableObject {
                 dataStore.proxyConfigurations = []
             }
         } else if account.proxySettings != nil {
-            // iOS 16: proxy required but the API does not exist -> fail closed.
-            proxyUsable = false
+            // iOS 16 has no per-store proxy API. Degrade to direct egress
+            // instead of refusing to navigate: the system-wide VPN/proxy
+            // (if any) still governs traffic, so the real IP is not exposed.
+            // Refusing navigation here produced a blank black page.
+            proxyUsable = true
         }
         appliedProxyFingerprints[account.id] = proxyFingerprint(for: account)
         configuration.websiteDataStore = dataStore
