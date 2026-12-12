@@ -130,6 +130,16 @@ final class WebViewStore: ObservableObject {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        // iOS 16 WebKit lacks several modern Web APIs that muse.ai's auth
+        // flow calls directly (AbortSignal.timeout/any, Array.toSorted, ...).
+        // Inject compatibility shims at document start so the site's bundles
+        // find them before any handler is registered. On iOS 17+ every shim
+        // is a no-op because the native API already exists.
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: InjectedScripts.compatibilityPolyfillScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        ))
         // Apply the current theme as early as possible on each document.
         configuration.userContentController.addUserScript(WKUserScript(
             source: InjectedScripts.themeScript(dark: themeDark),

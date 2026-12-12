@@ -3,6 +3,276 @@ import Foundation
 /// Clean-room injected scripts, written from the behaviour spec in
 /// FEATURES.md (theme sync section 1.9, auto-approve section 1.8).
 enum InjectedScripts {
+    /// iOS 16 WebKit compatibility shims. muse.ai (Next.js) calls modern Web
+    /// APIs such as AbortSignal.timeout/any in its auth checkpoint path; those
+    /// land in Safari 17.3+/17.4+ only. On iOS 16 they throw TypeError, the
+    /// React handler aborts and the "Continue" button appears dead. This
+    /// polyfill is injected at document start so the site's own bundles see
+    /// the APIs already present. Every shim is best-effort and isolated.
+    static let compatibilityPolyfillScript = #"""
+    (function () {
+      "use strict";
+
+      /* ---- AbortSignal.timeout (Safari 17.3+) ---- */
+      try {
+        if (typeof AbortSignal === "function" && typeof AbortSignal.timeout !== "function") {
+          AbortSignal.timeout = function (delay) {
+            var controller = new AbortController();
+            var timer = setTimeout(function () {
+              var reason;
+              try { reason = new DOMException("The operation timed out because a timeout limit was reached.", "TimeoutError"); }
+              catch (e) { reason = new Error("TimeoutError"); }
+              try { controller.abort(reason); } catch (e2) { controller.abort(); }
+            }, delay);
+            if (timer && typeof timer === "object" && typeof timer.unref === "function") { timer.unref(); }
+            return controller.signal;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- AbortSignal.any (Safari 17.4+) ---- */
+      try {
+        if (typeof AbortSignal === "function" && typeof AbortSignal.any !== "function") {
+          AbortSignal.any = function (iterable) {
+            var list = [];
+            try { list = Array.prototype.slice.call(iterable); } catch (e) { list = iterable || []; }
+            var controller = new AbortController();
+            var done = false;
+            function trigger(reason) {
+              if (done) return;
+              done = true;
+              try { controller.abort(reason); } catch (e) { controller.abort(); }
+            }
+            for (var i = 0; i < list.length; i++) {
+              var sig = list[i];
+              if (!sig) continue;
+              if (sig.aborted) { trigger(sig.reason || new DOMException("Aborted", "AbortError")); break; }
+              (function (s) {
+                try {
+                  s.addEventListener("abort", function () {
+                    trigger(s.reason || new DOMException("Aborted", "AbortError"));
+                  }, { once: true });
+                } catch (e) {}
+              })(sig);
+            }
+            return controller.signal;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- AbortSignal.abort static + reason (Safari 15.4+/17) ---- */
+      try {
+        if (typeof AbortSignal === "function" && typeof AbortSignal.abort !== "function") {
+          AbortSignal.abort = function (reason) {
+            var c = new AbortController();
+            c.abort(reason === undefined ? new DOMException("Aborted", "AbortError") : reason);
+            return c.signal;
+          };
+        }
+      } catch (e) {}
+      try {
+        if (typeof AbortSignal === "function" && !("reason" in AbortSignal.prototype)) {
+          Object.defineProperty(AbortSignal.prototype, "reason", {
+            configurable: true,
+            get: function () { return this.aborted ? new DOMException("Aborted", "AbortError") : undefined; }
+          });
+        }
+      } catch (e) {}
+
+      /* ---- URL.canParse (Safari 17+) ---- */
+      try {
+        if (typeof URL === "function" && typeof URL.canParse !== "function") {
+          URL.canParse = function (url, base) {
+            try { new URL(url, base); return true; } catch (e) { return false; }
+          };
+        }
+      } catch (e) {}
+
+      /* ---- Array.prototype.toSorted / toReversed / with / toSpliced (Safari 16.4+) ---- */
+      try {
+        if (!Array.prototype.toSorted) {
+          Array.prototype.toSorted = function (compareFn) {
+            var a = Array.prototype.slice.call(this);
+            return a.sort(compareFn);
+          };
+        }
+      } catch (e) {}
+      try {
+        if (!Array.prototype.toReversed) {
+          Array.prototype.toReversed = function () {
+            return Array.prototype.slice.call(this).reverse();
+          };
+        }
+      } catch (e) {}
+      try {
+        if (!Array.prototype["with"]) {
+          Array.prototype["with"] = function (index, value) {
+            var a = Array.prototype.slice.call(this);
+            var i = index < 0 ? a.length + index : index;
+            if (i < 0 || i >= a.length) return a;
+            a[i] = value;
+            return a;
+          };
+        }
+      } catch (e) {}
+      try {
+        if (!Array.prototype.toSpliced) {
+          Array.prototype.toSpliced = function (start, deleteCount) {
+            var a = Array.prototype.slice.call(this);
+            var items = Array.prototype.slice.call(arguments, 2);
+            var dc = arguments.length < 2 ? a.length - start : deleteCount;
+            a.splice(start, dc);
+            for (var k = 0; k < items.length; k++) a.splice(start + k, 0, items[k]);
+            return a;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- Array.prototype.findLast / findLastIndex (Safari 15.4+) ---- */
+      try {
+        if (!Array.prototype.findLast) {
+          Array.prototype.findLast = function (fn, ctx) {
+            for (var i = this.length - 1; i >= 0; i--) {
+              if (i in this && fn.call(ctx, this[i], i, this)) return this[i];
+            }
+            return undefined;
+          };
+        }
+      } catch (e) {}
+      try {
+        if (!Array.prototype.findLastIndex) {
+          Array.prototype.findLastIndex = function (fn, ctx) {
+            for (var i = this.length - 1; i >= 0; i--) {
+              if (i in this && fn.call(ctx, this[i], i, this)) return i;
+            }
+            return -1;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- Object.groupBy / Map.groupBy (Safari 17.4+) ---- */
+      try {
+        if (typeof Object !== "undefined" && typeof Object.groupBy !== "function") {
+          Object.groupBy = function (items, callback) {
+            var out = Object.create(null);
+            var i = 0;
+            var it = items[Symbol.iterator] ? items[Symbol.iterator]() : null;
+            var step;
+            while (true) {
+              if (it) { step = it.next(); if (step.done) break; }
+              else { if (i >= items.length) break; step = { value: items[i++] }; }
+              var value = step.value;
+              var key = callback(value, i);
+              if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = [];
+              out[key].push(value);
+            }
+            return out;
+          };
+        }
+      } catch (e) {}
+      try {
+        if (typeof Map !== "undefined" && typeof Map.groupBy !== "function") {
+          Map.groupBy = function (items, callback) {
+            var out = new Map();
+            var i = 0;
+            var it = items[Symbol.iterator] ? items[Symbol.iterator]() : null;
+            var step;
+            while (true) {
+              if (it) { step = it.next(); if (step.done) break; }
+              else { if (i >= items.length) break; step = { value: items[i++] }; }
+              var value = step.value;
+              var key = callback(value, i);
+              if (!out.has(key)) out.set(key, []);
+              out.get(key).push(value);
+            }
+            return out;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- Promise.withResolvers (Safari 17.4+) ---- */
+      try {
+        if (typeof Promise !== "undefined" && typeof Promise.withResolvers !== "function") {
+          Promise.withResolvers = function () {
+            var resolve, reject;
+            var promise = new Promise(function (res, rej) { resolve = res; reject = rej; });
+            return { promise: promise, resolve: resolve, reject: reject };
+          };
+        }
+      } catch (e) {}
+
+      /* ---- Set methods (Safari 17+) ---- */
+      try {
+        if (typeof Set !== "undefined" && Set.prototype) {
+          var toSet = function (x) { return x instanceof Set ? x : new Set(x); };
+          if (!Set.prototype.union) Set.prototype.union = function (o) {
+            var r = new Set(this); var s = toSet(o); s.forEach(function (v) { r.add(v); }); return r;
+          };
+          if (!Set.prototype.intersection) Set.prototype.intersection = function (o) {
+            var r = new Set(); var s = toSet(o); this.forEach(function (v) { if (s.has(v)) r.add(v); }); return r;
+          };
+          if (!Set.prototype.difference) Set.prototype.difference = function (o) {
+            var r = new Set(this); var s = toSet(o); s.forEach(function (v) { r.delete(v); }); return r;
+          };
+          if (!Set.prototype.symmetricDifference) Set.prototype.symmetricDifference = function (o) {
+            var r = new Set(this); var s = toSet(o);
+            s.forEach(function (v) { if (r.has(v)) r.delete(v); else r.add(v); });
+            return r;
+          };
+          if (!Set.prototype.isSubsetOf) Set.prototype.isSubsetOf = function (o) {
+            var s = toSet(o); var ok = true; this.forEach(function (v) { if (!s.has(v)) ok = false; }); return ok;
+          };
+          if (!Set.prototype.isSupersetOf) Set.prototype.isSupersetOf = function (o) {
+            var self = this; var ok = true; toSet(o).forEach(function (v) { if (!self.has(v)) ok = false; }); return ok;
+          };
+          if (!Set.prototype.isDisjointFrom) Set.prototype.isDisjointFrom = function (o) {
+            var s = toSet(o); var ok = true; this.forEach(function (v) { if (s.has(v)) ok = false; }); return ok;
+          };
+        }
+      } catch (e) {}
+
+      /* ---- requestIdleCallback / cancelIdleCallback (Safari 16.4+) ---- */
+      try {
+        if (typeof window !== "undefined" && typeof window.requestIdleCallback !== "function") {
+          window.requestIdleCallback = function (cb) {
+            return setTimeout(function () {
+              var start = Date.now();
+              cb({ didTimeout: false, timeRemaining: function () { return Math.max(0, 50 - (Date.now() - start)); } });
+            }, 1);
+          };
+          window.cancelIdleCallback = function (id) { clearTimeout(id); };
+        }
+      } catch (e) {}
+
+      /* ---- structuredClone (Safari 15.4+, safety net) ---- */
+      try {
+        if (typeof window !== "undefined" && typeof window.structuredClone !== "function") {
+          window.structuredClone = function (value) { return JSON.parse(JSON.stringify(value)); };
+        }
+      } catch (e) {}
+
+      /* ---- Object.hasOwn (Safari 15.4+, safety net) ---- */
+      try {
+        if (typeof Object !== "undefined" && typeof Object.hasOwn !== "function") {
+          Object.hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+        }
+      } catch (e) {}
+
+      /* ---- String.prototype.isWellFormed / toWellFormed (Safari 17+) ---- */
+      try {
+        if (!String.prototype.isWellFormed) String.prototype.isWellFormed = function () { return true; };
+        if (!String.prototype.toWellFormed) String.prototype.toWellFormed = function () { return String(this); };
+      } catch (e) {}
+
+      /* ---- RegExp.escape (Safari 17.4+) ---- */
+      try {
+        if (typeof RegExp !== "function" && typeof RegExp === "object") {} else if (typeof RegExp === "function" && typeof RegExp.escape !== "function") {
+          RegExp.escape = function (s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+        }
+      } catch (e) {}
+    })();
+    """#
+
     /// Sets the page theme: updates the `theme` cookie on .muse.ai
     /// (preserving other JSON fields, changing only `mode`), toggles the
     /// dark/light class on <html> and sets CSS color-scheme. No reload.
